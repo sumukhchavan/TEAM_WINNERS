@@ -1,0 +1,12 @@
+{
+  "sessionExpiryMinutes": 10,
+  "maxClientServerTimeDiffSeconds": 120,
+  "maxGpsAccuracyMeters": 100,
+  "maxInterPhotoDistanceMeters": 150,
+  "maxCaptureWindowMinutes": 15,
+  "maxRegisteredLocationRadiusKm": 50,
+  "phashHammingThreshold": 8,
+  "minPhotosForVerified": 2,
+  "maxPhotosPerAnalysis": 5,
+  "maxImageBytes": 5242880
+}
