@@ -55,19 +55,79 @@ export default function Alerts() {
     } catch { /* ignore */ }
   }
 
-  const enablePush = async () => {
+  const playAlertChime = () => {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext
+      if (!Ctx) return
+      const ctx = new Ctx()
+      const now = ctx.currentTime
+      ;[587.33, 880].forEach((freq, i) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(freq, now + i * 0.11)
+        gain.gain.setValueAtTime(0.08, now + i * 0.11)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.18)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(now + i * 0.11)
+        osc.stop(now + i * 0.11 + 0.18)
+      })
+    } catch {}
+  }
+
+  const showPcNotification = async (title, body) => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       notify('⚠️ Browser Push Notifications are not supported here.')
-      return
+      return false
     }
-    const perm = await Notification.requestPermission()
-    if (perm === 'granted') {
+    let perm = Notification.permission
+    if (perm === 'default') {
+      perm = await Notification.requestPermission()
+    }
+    if (perm !== 'granted') {
+      notify('⚠️ PC notifications blocked. Click the lock/site-info icon in the address bar and allow Notifications.')
+      return false
+    }
+    playAlertChime()
+    const opts = {
+      body,
+      icon: '/icon-192.svg',
+      badge: '/icon-192.svg',
+      tag: `kisansetu-alert-${Date.now()}`,
+      requireInteraction: false,
+    }
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((resolve) => setTimeout(() => resolve(null), 1200)),
+        ])
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, opts)
+          return true
+        }
+      }
+      new Notification(title, opts)
+      return true
+    } catch {
+      try {
+        new Notification(title, opts)
+        return true
+      } catch {
+        return false
+      }
+    }
+  }
+
+  const enablePush = async () => {
+    const ok = await showPcNotification(
+      'KisanSetu Price Alerts Enabled',
+      'You will receive instant price & mandi alerts on your PC.'
+    )
+    if (ok) {
       await savePrefs({ ...prefs, push: true })
-      new Notification('KisanSetu Price Alerts Enabled', {
-        body: 'You will receive instant price & mandi alerts.',
-      })
-    } else {
-      notify('⚠️ Push permission denied in browser.')
+      notify('🔔 PC Push Notifications enabled & test alert sent!')
     }
   }
 
@@ -76,17 +136,15 @@ export default function Alerts() {
     const message = customMsg || `${cropName(cropId)} alert: target ₹${target}/q configured.`
     setBusy(true)
     try {
-      if (channel === 'push' && typeof window !== 'undefined' && 'Notification' in window) {
-        if (Notification.permission === 'granted') {
-          new Notification(`KisanSetu: ${cropName(cropId)} Price Alert`, { body: message })
-        }
+      if (channel === 'push') {
+        await showPcNotification(`KisanSetu: ${cropName(cropId)} Price Alert`, message)
       }
       if (!token) {
         setHistory(prev => [{
           id: `loc-${Date.now()}`,
           channel: channel.toUpperCase(),
           message,
-          providerDetail: channel === 'whatsapp' ? 'Log in via OTP & configure WHATSAPP_TOKEN in server/.env' : 'In-app notification delivered',
+          providerDetail: channel === 'whatsapp' ? 'Log in via OTP & configure WHATSAPP_TOKEN in server/.env' : 'In-app + PC notification delivered',
           deliveryStatus: channel === 'whatsapp' ? 'provider_not_configured' : 'delivered_in_app',
           createdAt: Date.now(),
         }, ...prev])
@@ -124,12 +182,19 @@ export default function Alerts() {
     setData((d) => ({ ...d, alerts: [alert, ...(d.alerts || [])] }))
     const hit = (data.mandiPrices || []).find((p) => p.cropId === cropId && p.price >= Number(target))
     const msg = `${cropName(cropId)} alert: target ₹${target}/q configured.`
-    dispatchChannelAlert('in_app', msg)
     if (hit) {
+      const hitMsg = `ALERT: ${cropName(cropId)} hit ₹${hit.price}/q at ${hit.mandiId} (target ₹${target}/q).`
+      dispatchChannelAlert('push', hitMsg)
       const sms = clip160(`ALERT ${cropName(cropId)} hit ₹${hit.price}/q at ${hit.mandiId}. (${hit.source}, live demo)`)
       pushSms(sms, user.mobile)
-      notify('Target hit — in-app + simulated SMS')
-    } else notify('Alert saved. Will fire when mandi price ≥ target.')
+      notify('Target hit — PC push + in-app + simulated SMS')
+    } else if (prefs.push || (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted')) {
+      dispatchChannelAlert('push', msg)
+      notify('Alert saved — PC push notification sent. Will fire when mandi price ≥ target.')
+    } else {
+      dispatchChannelAlert('in_app', msg)
+      notify('Alert saved. Will fire when mandi price ≥ target.')
+    }
   }
 
   const toggleAlert = (id) => {
