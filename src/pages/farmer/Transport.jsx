@@ -150,19 +150,40 @@ export default function Transport() {
   }
 
   const book = (tpt) => {
+    const bkDate = date || tpt.availableDate || new Date().toISOString().slice(0, 10)
+    const dest = tpt.route.split('→').pop()?.trim() || 'Karnal APMC'
+    const cropId = user.crops?.[0] || 'wheat'
     const bk = {
       id: `bk-${Date.now()}`,
       transporterId: tpt.id,
-      farmerName: user.name || 'Balwinder Singh',
-      cropId: user.crops?.[0] || 'wheat',
+      farmerName: user.name || 'Farmer',
+      cropId,
       qty: cap,
-      date: date || tpt.availableDate,
+      date: bkDate,
       status: 'pending',
-      from: user.village || user.district || 'Taraori',
-      to: tpt.route.split('→').pop()?.trim() || 'Karnal APMC',
+      from: user.village || user.district || 'Farm',
+      to: dest,
     }
-    setData((d) => ({ ...d, bookings: [bk, ...(d.bookings || [])] }))
-    notify(`Booking request sent to ${tpt.name}!`)
+    const invoiceNo = `INV-TRN-${String(Date.now()).slice(-6)}`
+    const contractReceipt = {
+      id: `ct-trn-${Date.now()}`,
+      invoiceNo,
+      type: 'transport',
+      farmerId: user.id || user.mobile,
+      buyer: `${tpt.name} (${tpt.vehicleType} · ${dest})`,
+      cropId,
+      qty: cap,
+      price: tpt.perQ || 20,
+      date: bkDate,
+      status: 'Paid',
+      route: tpt.route,
+    }
+    setData((d) => ({
+      ...d,
+      bookings: [bk, ...(d.bookings || [])],
+      contracts: [contractReceipt, ...(d.contracts || [])],
+    }))
+    notify(`✅ Transport booked with ${tpt.name}! Receipt ${invoiceNo} auto-synced to Payments tab.`)
   }
 
   const speechText = `Rural Transport Marketplace. Showing ${list.length} available transport vehicles. Minimum capacity filtered to ${cap} quintals. Average freight ₹${maxPrice} per quintal.`

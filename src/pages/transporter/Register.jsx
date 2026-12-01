@@ -25,7 +25,14 @@ export default function TransporterRegister() {
   const [preview, setPreview] = useState('')
 
   const save = () => {
-    const profile = { ...user, ...f, role: 'transporter', onboarded: true, verified: false }
+    const profile = {
+      ...(user || {}),
+      id: user?.id || `t-${Date.now()}`,
+      ...f,
+      role: 'transporter',
+      onboarded: true,
+      verified: false,
+    }
     setUser(profile)
     setData((d) => ({
       ...d,
@@ -42,7 +49,7 @@ export default function TransporterRegister() {
           updatedAt: hoursAgo(0),
           status: 'pending',
         },
-        ...d.transporters,
+        ...(d.transporters || []),
       ],
     }))
     nav('/transporter')
@@ -104,8 +111,18 @@ export default function TransporterRegister() {
           <input type="checkbox" checked={f.coldChain} onChange={(e) => setF({ ...f, coldChain: e.target.checked })} />
           Cold-chain available
         </label>
-        <div className="md:col-span-2">
+        <div className="md:col-span-2 flex flex-wrap gap-3">
           <Button onClick={save}>Register vehicle</Button>
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={() => {
+              setUser({ ...(user || {}), id: user?.id || `t-${Date.now()}`, role: 'transporter', name: f.name || 'Transporter', mobile: f.mobile || '9876543212', onboarded: true })
+              nav('/transporter')
+            }}
+          >
+            Skip to Transporter Hub
+          </Button>
         </div>
       </Card>
     </div>

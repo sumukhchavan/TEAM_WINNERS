@@ -85,13 +85,37 @@ export function BuyerRequirements() {
 }
 
 export function BuyerCrops() {
-  const { data, cropName, online } = useApp()
+  const { data, setData, user, cropName, online, notify } = useApp()
   const [sort, setSort] = useState('price')
   const rows = [...(data.listings || [])].sort((a, b) => (sort === 'price' ? a.price - b.price : b.qty - a.qty))
+
+  const buyCrop = (l) => {
+    const today = new Date().toISOString().slice(0, 10)
+    const qty = Number(l.qty) || 10
+    const invoiceNo = `INV-ORD-${String(Date.now()).slice(-6)}`
+    const receipt = {
+      id: `ct-ord-${Date.now()}`,
+      invoiceNo,
+      type: 'crop_sale',
+      farmerId: l.farmerId || user?.id,
+      buyer: user?.name || 'Verified Buyer',
+      cropId: l.cropId,
+      qty,
+      price: l.price,
+      date: today,
+      status: 'Paid',
+    }
+    setData((d) => ({
+      ...d,
+      contracts: [receipt, ...(d.contracts || [])],
+    }))
+    notify(`✅ Purchased ${qty}q ${cropName(l.cropId)}! Receipt ${invoiceNo} auto-synced to Payments & Deals.`)
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <PageTitle title="Available crops from farmers" subtitle="Filter/sort · source + freshness · contact farmer." />
+        <PageTitle title="Available crops from farmers" subtitle="Filter/sort · source + freshness · buy & auto-generate receipt." />
         <ReadAloud label="Available crops" text={`Available crops listing from farmers. ${rows.length} harvest lots currently available for procurement.`} />
       </div>
       <Select value={sort} onChange={(e) => setSort(e.target.value)} className="mb-3">
@@ -100,7 +124,7 @@ export function BuyerCrops() {
       </Select>
       <div className="grid gap-3 md:grid-cols-2">
         {rows.map((l) => (
-          <Card key={l.id}>
+          <Card key={l.id} className="space-y-2">
             <p className="font-semibold">
               {cropName(l.cropId)} · {l.farmerName}
             </p>
@@ -108,9 +132,14 @@ export function BuyerCrops() {
               {l.qty}q @ ₹{l.price} · {l.district}
             </p>
             <SourceBadge source={l.source} updatedAt={l.updatedAt} cached={!online} />
-            <a href="tel:9876543210">
-              <Button className="mt-2 text-xs py-1.5">Contact farmer</Button>
-            </a>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button className="text-xs py-1.5" onClick={() => buyCrop(l)}>
+                🛒 Buy &amp; Generate Receipt
+              </Button>
+              <a href="tel:9876543210">
+                <Button variant="ghost" className="text-xs py-1.5">Contact farmer</Button>
+              </a>
+            </div>
           </Card>
         ))}
       </div>

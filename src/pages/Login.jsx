@@ -31,7 +31,7 @@ const RESEND_COOLDOWN = 30 // seconds
 
 export default function Login() {
   const { role = 'farmer' } = useParams()
-  const { setUser, setLang, notify, t } = useApp()
+  const { data: appData, setUser, setLang, notify, t } = useApp()
   const nav = useNavigate()
 
   // Step: 'mobile' | 'otp'
@@ -127,12 +127,15 @@ export default function Login() {
 
       // Save JWT and log in
       localStorage.setItem('ks:jwt', data.token)
+      const existingTransporter = data.role === 'transporter'
+        ? (appData?.transporters || []).find(tr => tr.mobile === data.mobile)
+        : null
       const userObj = {
-        id:        `${data.role}-${mobile.trim()}`,
+        id:        existingTransporter?.id || `${data.role}-${mobile.trim()}`,
         role:      data.role,
         mobile:    data.mobile,
-        name:      '',
-        onboarded: false,
+        name:      existingTransporter?.name || (data.role === 'transporter' ? `Transporter ${data.mobile.slice(-4)}` : ''),
+        onboarded: data.role === 'transporter' ? true : false,
         language:  'hi',
       }
       setUser(userObj)
