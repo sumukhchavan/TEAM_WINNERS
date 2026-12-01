@@ -430,6 +430,16 @@ winners/
 
 ---
 
+## 📸 Screenshots & Demo
+
+| | | |
+|---|---|---|
+| ![Screenshot 1](screenshots/Screenshot%20(463).png) | ![Screenshot 2](screenshots/Screenshot%20(480).png) | ![Screenshot 3](screenshots/Screenshot%20(481).png) |
+| ![Screenshot 4](screenshots/Screenshot%20(482).png) | ![Screenshot 5](screenshots/Screenshot%20(483).png) | ![Screenshot 6](screenshots/Screenshot%20(484).png) |
+| ![Screenshot 7](screenshots/Screenshot%20(485).png) | ![Screenshot 8](screenshots/Screenshot%20(486).png) | ![Screenshot 9](screenshots/Screenshot%20(487).png) |
+
+---
+
 ## 🏆 Hackathon Submission Verification
 
 - [x] **Working, demo-ready code**: Compiles and bundles cleanly with `npm run build`.

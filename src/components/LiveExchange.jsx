@@ -53,10 +53,9 @@ export default function LiveExchange({ mode = 'farmer' }) {
 
   const fetchAuctions = useCallback(async () => {
     const token = localStorage.getItem('ks:jwt')
-    if (!token) { setLoading(false); return }
     try {
       const res = await fetch(BID_API, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       const json = await res.json()
       if (res.ok) {
@@ -77,45 +76,61 @@ export default function LiveExchange({ mode = 'farmer' }) {
     return () => clearInterval(id)
   }, [])
 
-  // Initial fetch + WebSocket subscription
+  // Initial fetch + WebSocket subscription with auto-reconnect + 5s sync fallback
   useEffect(() => {
     fetchAuctions()
-
     let ws
-    try {
-      ws = new WebSocket(WS_URL)
-      wsRef.current = ws
-      ws.onopen = () => setWsConnected(true)
-      ws.onclose = () => setWsConnected(false)
-      ws.onerror = () => setWsConnected(false)
-      ws.onmessage = (evt) => {
-        try {
-          const msg = JSON.parse(evt.data)
-          if (msg.type === 'CONNECTED') return
-          if (msg.payload?.auction) {
-            setAuctions(prev => {
-              const exists = prev.some(a => a.id === msg.payload.auction.id)
-              if (exists) return prev.map(a => a.id === msg.payload.auction.id ? msg.payload.auction : a)
-              return [msg.payload.auction, ...prev]
-            })
-          }
-          if (msg.payload?.transaction) {
-            setTransactions(prev => [msg.payload.transaction, ...prev])
-          }
-          if (msg.type === 'BID_PLACED') {
-            notify(`📈 Live Bid: ₹${msg.payload.bid.pricePerQ}/q from ${msg.payload.bid.buyerName}`)
-          } else if (msg.type === 'AUCTION_ACCEPTED') {
-            notify(`✅ Deal Settled! ₹${msg.payload.transaction.totalAmount.toLocaleString('en-IN')}`)
-          }
-        } catch {
-          // ignore malformed ws frame
+    let reconnectTimer
+    let disposed = false
+
+    function connectWs() {
+      if (disposed) return
+      try {
+        ws = new WebSocket(WS_URL)
+        wsRef.current = ws
+        ws.onopen = () => setWsConnected(true)
+        ws.onclose = () => {
+          setWsConnected(false)
+          if (!disposed) reconnectTimer = setTimeout(connectWs, 2500)
         }
+        ws.onerror = () => setWsConnected(false)
+        ws.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(evt.data)
+            if (msg.type === 'CONNECTED') return
+            if (msg.payload?.auction) {
+              setAuctions(prev => {
+                const exists = prev.some(a => a.id === msg.payload.auction.id)
+                if (exists) return prev.map(a => a.id === msg.payload.auction.id ? msg.payload.auction : a)
+                return [msg.payload.auction, ...prev]
+              })
+            }
+            if (msg.payload?.transaction) {
+              setTransactions(prev => [msg.payload.transaction, ...prev])
+            }
+            if (msg.type === 'BID_PLACED') {
+              notify(`📈 Live Bid: ₹${msg.payload.bid.pricePerQ}/q from ${msg.payload.bid.buyerName}`)
+            } else if (msg.type === 'AUCTION_CREATED') {
+              notify(`🏛️ New Live Auction: ${msg.payload.auction.qtyQ}q ${msg.payload.auction.cropId}`)
+            } else if (msg.type === 'AUCTION_ACCEPTED') {
+              notify(`✅ Deal Settled! ₹${msg.payload.transaction.totalAmount.toLocaleString('en-IN')}`)
+            }
+          } catch {
+            // ignore malformed ws frame
+          }
+        }
+      } catch {
+        setWsConnected(false)
       }
-    } catch {
-      setWsConnected(false)
     }
 
+    connectWs()
+    const pollId = setInterval(fetchAuctions, 5000)
+
     return () => {
+      disposed = true
+      clearTimeout(reconnectTimer)
+      clearInterval(pollId)
       if (ws && ws.readyState < 2) ws.close()
     }
   }, [fetchAuctions, notify])

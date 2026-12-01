@@ -190,11 +190,18 @@ function pushNotification(store, targetUserId, targetRole, message) {
 }
 
 // ── GET /api/bidding/auctions ───────────────────────────────────────────────
-router.get('/auctions', requireAuth, (req, res) => {
+router.get('/auctions', (req, res) => {
+  const header = req.headers.authorization || ''
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null
+  let userMobile = null
+  if (token) {
+    try { userMobile = jwt.verify(token, process.env.JWT_SECRET).mobile } catch { /* ignore */ }
+  }
+
   const store = readStore()
   syncExpiry(store)
   const myNotifs = store.notifications.filter(
-    n => n.targetUserId === req.user.mobile || n.targetRole === 'all'
+    n => (userMobile && n.targetUserId === userMobile) || n.targetRole === 'all'
   ).slice(0, 20)
 
   res.json({
